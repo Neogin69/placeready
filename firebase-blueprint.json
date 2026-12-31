@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student profile and saved prediction form inputs.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "college": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "branch": {
+          "type": "string",
+          "enum": [
+            "CSE",
+            "IT",
+            "ECE",
+            "EEE",
+            "MECH",
+            "CIVIL",
+            "CHEM",
+            "AI_DS",
+            "OTHER"
+          ]
+        },
+        "graduationYear": {
+          "type": "integer",
+          "description": "Expected graduation year (2020-2035)"
+        },
+        "savedInputs": {
+          "type": "object",
+          "description": "Last saved prediction form inputs used to pre-fill the wizard"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "name", "college", "branch", "graduationYear", "createdAt", "updatedAt"]
+    },
+    "PredictionRecord": {
+      "title": "PredictionRecord",
+      "description": "Historical campus placement prediction for a student.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inputs": {
+          "type": "object",
+          "description": "Validated numeric inputs submitted to the model"
+        },
+        "probability": {
+          "type": "number",
+          "description": "Clamped probability percentage between 5 and 95"
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "eligibleCount": {
+          "type": "integer"
+        },
+        "almostThereCount": {
+          "type": "integer"
+        },
+        "topFactor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "inputs", "probability", "isDemo", "eligibleCount", "almostThereCount", "createdAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Verified or clearly marked sample campus recruiting company.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "packageLpa": {
+          "type": "number"
+        },
+        "minTenth": {
+          "type": "number"
+        },
+        "minTwelfth": {
+          "type": "number"
+        },
+        "minCgpa": {
+          "type": "number"
+        },
+        "maxBacklogs": {
+          "type": "integer"
+        },
+        "allowedBranches": {
+          "type": "array",
+          "description": "Allowed branch codes (max 20)"
+        },
+        "minProgramming": {
+          "type": "integer"
+        },
+        "minCommunication": {
+          "type": "integer"
+        },
+        "minAptitude": {
+          "type": "integer"
+        },
+        "internshipRequired": {
+          "type": "boolean"
+        },
+        "hiringHistory": {
+          "type": "array",
+          "description": "Yearly hiring records [{year, hired}] (max 15)"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "lastVerifiedDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "isSample": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "packageLpa",
+        "minTenth",
+        "minTwelfth",
+        "minCgpa",
+        "maxBacklogs",
+        "allowedBranches",
+        "minProgramming",
+        "minCommunication",
+        "minAptitude",
+        "internshipRequired",
+        "hiringHistory",
+        "source",
+        "lastVerifiedDate",
+        "isSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Read-only marker document created manually in the Firebase Console.",
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile and saved inputs, accessible only to the owning user."
+    },
+    "/users/{userId}/predictions/{predictionId}": {
+      "schema": { "$ref": "#/entities/PredictionRecord" },
+      "description": "Student prediction history, accessible only to the owning user."
+    },
+    "/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Recruiting company eligibility criteria, readable by signed-in users and writable only by admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Admin role documents created strictly from the Firebase console."
+    }
+  }
+}

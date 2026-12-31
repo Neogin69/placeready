@@ -1,0 +1,190 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable hardened helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidBranch(branch) {
+      return branch in ['CSE', 'IT', 'ECE', 'EEE', 'MECH', 'CIVIL', 'CHEM', 'AI_DS', 'OTHER'];
+    }
+
+    function isValidSavedInputs(inp) {
+      return inp is map
+        && inp.keys().hasAll(['tenth', 'twelfth', 'cgpa', 'backlogs', 'programming', 'communication', 'aptitude', 'internship'])
+        && inp.keys().hasOnly(['tenth', 'twelfth', 'cgpa', 'backlogs', 'programming', 'communication', 'aptitude', 'internship'])
+        && inp.tenth is number && inp.tenth >= 0 && inp.tenth <= 100
+        && inp.twelfth is number && inp.twelfth >= 0 && inp.twelfth <= 100
+        && inp.cgpa is number && inp.cgpa >= 0 && inp.cgpa <= 10
+        && inp.backlogs is int && inp.backlogs >= 0 && inp.backlogs <= 20
+        && inp.programming is int && inp.programming >= 1 && inp.programming <= 4
+        && inp.communication is int && inp.communication >= 1 && inp.communication <= 4
+        && inp.aptitude is int && inp.aptitude >= 1 && inp.aptitude <= 4
+        && inp.internship is int && inp.internship >= 0 && inp.internship <= 3;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'college', 'branch', 'graduationYear', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'name', 'college', 'branch', 'graduationYear', 'savedInputs', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.college is string && data.college.size() >= 1 && data.college.size() <= 160
+        && data.branch is string && isValidBranch(data.branch)
+        && data.graduationYear is int && data.graduationYear >= 2020 && data.graduationYear <= 2035
+        && (!('savedInputs' in data) || isValidSavedInputs(data.savedInputs))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrediction(data, userId) {
+      return data.keys().hasAll(['userId', 'inputs', 'probability', 'isDemo', 'eligibleCount', 'almostThereCount', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'inputs', 'probability', 'isDemo', 'eligibleCount', 'almostThereCount', 'topFactor', 'createdAt'])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && isValidSavedInputs(data.inputs)
+        && data.probability is number && data.probability >= 5 && data.probability <= 95
+        && data.isDemo is bool
+        && data.eligibleCount is int && data.eligibleCount >= 0 && data.eligibleCount <= 500
+        && data.almostThereCount is int && data.almostThereCount >= 0 && data.almostThereCount <= 500
+        && (!('topFactor' in data) || (data.topFactor is string && data.topFactor.size() <= 120))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCompany(data) {
+      return data.keys().hasAll([
+          'name', 'role', 'packageLpa', 'minTenth', 'minTwelfth', 'minCgpa',
+          'maxBacklogs', 'allowedBranches', 'minProgramming', 'minCommunication',
+          'minAptitude', 'internshipRequired', 'hiringHistory', 'source',
+          'lastVerifiedDate', 'isSample', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'role', 'packageLpa', 'minTenth', 'minTwelfth', 'minCgpa',
+          'maxBacklogs', 'allowedBranches', 'minProgramming', 'minCommunication',
+          'minAptitude', 'internshipRequired', 'hiringHistory', 'source',
+          'lastVerifiedDate', 'isSample', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.role is string && data.role.size() >= 1 && data.role.size() <= 120
+        && data.packageLpa is number && data.packageLpa >= 0 && data.packageLpa <= 500
+        && data.minTenth is number && data.minTenth >= 0 && data.minTenth <= 100
+        && data.minTwelfth is number && data.minTwelfth >= 0 && data.minTwelfth <= 100
+        && data.minCgpa is number && data.minCgpa >= 0 && data.minCgpa <= 10
+        && data.maxBacklogs is int && data.maxBacklogs >= 0 && data.maxBacklogs <= 20
+        && data.allowedBranches is list && data.allowedBranches.size() >= 1 && data.allowedBranches.size() <= 20
+        && data.allowedBranches[0] is string
+        && data.allowedBranches.hasOnly(['ALL', 'CSE', 'IT', 'ECE', 'EEE', 'MECH', 'CIVIL', 'CHEM', 'AI_DS', 'OTHER'])
+        && data.minProgramming is int && data.minProgramming >= 1 && data.minProgramming <= 4
+        && data.minCommunication is int && data.minCommunication >= 1 && data.minCommunication <= 4
+        && data.minAptitude is int && data.minAptitude >= 1 && data.minAptitude <= 4
+        && data.internshipRequired is bool
+        && data.hiringHistory is list && data.hiringHistory.size() >= 1 && data.hiringHistory.size() <= 15
+        && data.hiringHistory[0] is map
+        && data.source is string && data.source.size() >= 1 && data.source.size() <= 200
+        && data.lastVerifiedDate is string && data.lastVerifiedDate.size() == 10 && data.lastVerifiedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Admin marker documents (console-managed only) ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- User profiles (PII strictly isolated to owner) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'college', 'branch', 'graduationYear', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['savedInputs', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'college', 'branch', 'graduationYear', 'savedInputs', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Student prediction history ---
+      match /predictions/{predictionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(predictionId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(predictionId)
+          && isValidPrediction(incoming(), userId)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(predictionId);
+      }
+    }
+
+    // --- Companies (readable by signed-in users, writable only by admins) ---
+    match /companies/{companyId} {
+      allow get: if isSignedIn() && isValidId(companyId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && isValidId(companyId)
+        && isValidCompany(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(companyId)
+        && isValidCompany(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'packageLpa', 'minTenth', 'minTwelfth', 'minCgpa',
+          'maxBacklogs', 'allowedBranches', 'minProgramming', 'minCommunication',
+          'minAptitude', 'internshipRequired', 'hiringHistory', 'source',
+          'lastVerifiedDate', 'isSample', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(companyId) && isAdmin();
+    }
+  }
+}

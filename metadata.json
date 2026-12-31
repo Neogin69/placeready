@@ -1,0 +1,6 @@
+{
+  "name": "PlaceReady",
+  "description": "Campus placement probability estimator, honest company eligibility checker, and actionable improvement plan for college students in India.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
